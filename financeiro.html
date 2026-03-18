@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle Financeiro</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            text-align: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            width: 90%;
+            max-width: 400px;
+            margin: 20px auto;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        h2 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        input, button, select {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background: #5a67d8;
+        }
+
+        .tipo-container {
+            display: flex;
+            gap: 10px;
+            margin: 10px 0;
+        }
+
+        .tipo-btn {
+            flex: 1;
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .tipo-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        table {
+            width: 100%;
+            max-width: 800px;
+            margin: 20px auto;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        th {
+            background: #667eea;
+            color: white;
+            padding: 15px;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .receita { color: #28a745; font-weight: bold; }
+        .despesa { color: #dc3545; font-weight: bold; }
+
+        .acoes-btn {
+            padding: 5px 10px;
+            margin: 0 5px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .editar-btn { background: #ffc107; color: #333; }
+        .excluir-btn { background: #dc3545; color: white; }
+
+        #saldo {
+            font-size: 24px;
+            margin: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 10px;
+            display: inline-block;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .saldo-positivo { color: #28a745; }
+        .saldo-negativo { color: #dc3545; }
+
+        .resumo {
+            display: flex;
+            justify-content: space-around;
+            max-width: 600px;
+            margin: 20px auto;
+        }
+
+        .resumo-card {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            flex: 1;
+            margin: 0 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>💰 Controle Financeiro</h2>
+        
+        <div class="tipo-container">
+            <button class="tipo-btn active" onclick="setTipo('receita')" id="btnReceita">Receita</button>
+            <button class="tipo-btn" onclick="setTipo('despesa')" id="btnDespesa">Despesa</button>
+        </div>
+
+        <input type="text" id="desc" placeholder="Descrição" autocomplete="off">
+        <input type="number" id="valor" placeholder="Valor" step="0.01">
+        <select id="categoria">
+            <option value="">Selecione uma categoria</option>
+            <option value="Alimentação">🍔 Alimentação</option>
+            <option value="Transporte">🚗 Transporte</option>
+            <option value="Moradia">🏠 Moradia</option>
+            <option value="Saúde">💊 Saúde</option>
+            <option value="Educação">📚 Educação</option>
+            <option value="Lazer">🎮 Lazer</option>
+            <option value="Salário">💼 Salário</option>
+            <option value="Outros">📦 Outros</option>
+        </select>
+        
+        <button onclick="addTransacao()">Adicionar Transação</button>
+    </div>
+
+    <div class="resumo">
+        <div class="resumo-card">
+            <h3>Receitas</h3>
+            <p class="receita" id="totalReceitas">R$ 0,00</p>
+        </div>
+        <div class="resumo-card">
+            <h3>Despesas</h3>
+            <p class="despesa" id="totalDespesas">R$ 0,00</p>
+        </div>
+    </div>
+
+    <h2 style="color: white;">📋 Transações</h2>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>Data</th>
+                <th>Descrição</th>
+                <th>Categoria</th>
+                <th>Tipo</th>
+                <th>Valor</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody id="lista"></tbody>
+    </table>
+
+    <div id="saldo">Saldo: R$ 0,00</div>
+
+    <script>
+        let tipoAtual = 'receita';
+        let editandoId = null;
+
+        function setTipo(tipo) {
+            tipoAtual = tipo;
+            document.getElementById('btnReceita').classList.remove('active');
+            document.getElementById('btnDespesa').classList.remove('active');
+            document.getElementById(`btn${tipo.charAt(0).toUpperCase() + tipo.slice(1)}`).classList.add('active');
+        }
+
+        function addTransacao() {
+            let desc = document.getElementById("desc").value.trim();
+            let valor = parseFloat(document.getElementById("valor").value);
+            let categoria = document.getElementById("categoria").value;
+
+            if (!desc || !valor || !categoria) {
+                alert("Preencha todos os campos!");
+                return;
+            }
+
+            let dados = JSON.parse(localStorage.getItem("dados")) || [];
+            
+            if (editandoId !== null) {
+                // Atualizar transação existente
+                dados = dados.map(item => {
+                    if (item.id === editandoId) {
+                        return {
+                            ...item,
+                            desc,
+                            valor: tipoAtual === 'despesa' ? -Math.abs(valor) : Math.abs(valor),
+                            categoria,
+                            tipo: tipoAtual
+                        };
+                    }
+                    return item;
+                });
+                editandoId = null;
+            } else {
+                // Nova transação
+                let novaTransacao = {
+                    id: Date.now(),
+                    desc,
+                    valor: tipoAtual === 'despesa' ? -Math.abs(valor) : Math.abs(valor),
+                    categoria,
+                    tipo: tipoAtual,
+                    data: new Date().toLocaleDateString('pt-BR')
+                };
+                dados.push(novaTransacao);
+            }
+
+            localStorage.setItem("dados", JSON.stringify(dados));
+            
+            // Limpar campos
+            document.getElementById("desc").value = "";
+            document.getElementById("valor").value = "";
+            document.getElementById("categoria").value = "";
+            
+            listar();
+        }
+
+        function editarTransacao(id) {
+            let dados = JSON.parse(localStorage.getItem("dados")) || [];
+            let transacao = dados.find(item => item.id === id);
+            
+            if (transacao) {
+                document.getElementById("desc").value = transacao.desc;
+                document.getElementById("valor").value = Math.abs(transacao.valor);
+                document.getElementById("categoria").value = transacao.categoria;
+                
+                tipoAtual = transacao.tipo;
+                setTipo(transacao.tipo);
+                editandoId = id;
+            }
+        }
+
+        function excluirTransacao(id) {
+            if (confirm("Tem certeza que deseja excluir esta transação?")) {
+                let dados = JSON.parse(localStorage.getItem("dados")) || [];
+                dados = dados.filter(item => item.id !== id);
+                localStorage.setItem("dados", JSON.stringify(dados));
+                listar();
+            }
+        }
+
+        function formatarValor(valor) {
+            return valor.toLocaleString('pt-BR', { 
+                style: 'currency', 
+                currency: 'BRL' 
+            }).replace('R$', 'R$');
+        }
+
+        function listar() {
+            let lista = document.getElementById("lista");
+            let saldo = 0;
+            let totalReceitas = 0;
+            let totalDespesas = 0;
+
+            lista.innerHTML = "";
+
+            let dados = JSON.parse(localStorage.getItem("dados")) || [];
+
+            dados.sort((a, b) => b.id - a.id);
+
+            dados.forEach(d => {
+                saldo += d.valor;
+                
+                if (d.valor > 0) {
+                    totalReceitas += d.valor;
+                } else {
+                    totalDespesas += Math.abs(d.valor);
+                }
+
+                lista.innerHTML += `
+                <tr>
+                    <td>${d.data || new Date().toLocaleDateString('pt-BR')}</td>
+                    <td>${d.desc}</td>
+                    <td>${d.categoria || '-'}</td>
+                    <td class="${d.valor > 0 ? 'receita' : 'despesa'}">${d.valor > 0 ? 'Receita' : 'Despesa'}</td>
+                    <td class="${d.valor > 0 ? 'receita' : 'despesa'}">${formatarValor(d.valor)}</td>
+                    <td>
+                        <button class="acoes-btn editar-btn" onclick="editarTransacao(${d.id})">✏️</button>
+                        <button class="acoes-btn excluir-btn" onclick="excluirTransacao(${d.id})">🗑️</button>
+                    </td>
+                </tr>`;
+            });
+
+            document.getElementById("totalReceitas").innerText = formatarValor(totalReceitas);
+            document.getElementById("totalDespesas").innerText = formatarValor(totalDespesas);
+            
+            let saldoElement = document.getElementById("saldo");
+            saldoElement.innerHTML = `Saldo: ${formatarValor(saldo)}`;
+            saldoElement.className = saldo >= 0 ? 'saldo-positivo' : 'saldo-negativo';
+        }
+
+        listar();
+    </script>
+</body>
+</html>

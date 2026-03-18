@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lista de Tarefas</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #43cea2, #185a9d);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto 30px;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .input-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input, select, button {
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        input {
+            flex: 1;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #43cea2;
+        }
+
+        button {
+            background: #43cea2;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background: #3ab391;
+        }
+
+        .filtros {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .filtro-btn {
+            flex: 1;
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .filtro-btn.active {
+            background: #43cea2;
+            color: white;
+        }
+
+        .estatisticas {
+            display: flex;
+            justify-content: space-between;
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .stat {
+            text-align: center;
+        }
+
+        .stat span {
+            display: block;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .stat strong {
+            font-size: 18px;
+            color: #333;
+        }
+
+        ul {
+            list-style: none;
+        }
+
+        li {
+            background: white;
+            margin: 10px 0;
+            padding: 15px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+        }
+
+        li:hover {
+            transform: translateX(5px);
+        }
+
+        .tarefa-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex: 1;
+        }
+
+        .tarefa-checkbox {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+
+        .tarefa-texto {
+            font-size: 16px;
+        }
+
+        .tarefa-concluida .tarefa-texto {
+            text-decoration: line-through;
+            color: #999;
+        }
+
+        .categoria-badge {
+            background: #e9ecef;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            color: #495057;
+        }
+
+        .data-badge {
+            font-size: 12px;
+            color: #6c757d;
+            margin-left: 10px;
+        }
+
+        .acoes {
+            display: flex;
+            gap: 5px;
+        }
+
+        .acoes button {
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+
+        .editar-btn { background: #ffc107; }
+        .excluir-btn { background: #dc3545; }
+    </style>
+</head>
+<body>
+
+    <h1>✅ To-Do List</h1>
+
+    <div class="container">
+        <div class="input-container">
+            <input type="text" id="tarefa" placeholder="Nova tarefa..." autocomplete="off">
+            <select id="categoria">
+                <option value="Pessoal">👤 Pessoal</option>
+                <option value="Trabalho">💼 Trabalho</option>
+                <option value="Estudos">📚 Estudos</option>
+                <option value="Compras">🛒 Compras</option>
+                <option value="Saúde">💊 Saúde</option>
+            </select>
+            <button onclick="add()">Adicionar</button>
+        </div>
+
+        <div class="filtros">
+            <button class="filtro-btn active" onclick="filtrar('todas')" id="filtroTodas">Todas</button>
+            <button class="filtro-btn" onclick="filtrar('ativas')" id="filtroAtivas">Ativas</button>
+            <button class="filtro-btn" onclick="filtrar('concluidas')" id="filtroConcluidas">Concluídas</button>
+        </div>
+
+        <div class="estatisticas" id="estatisticas"></div>
+    </div>
+
+    <ul id="lista"></ul>
+
+    <script>
+        let filtroAtual = 'todas';
+        let editandoIndex = -1;
+
+        function add() {
+            let tarefa = document.getElementById("tarefa").value.trim();
+            let categoria = document.getElementById("categoria").value;
+
+            if (!tarefa) {
+                alert("Digite uma tarefa!");
+                return;
+            }
+
+            let tarefas = JSON.parse(localStorage.getItem("tarefas")) || [];
+
+            if (editandoIndex !== -1) {
+                tarefas[editandoIndex] = {
+                    ...tarefas[editandoIndex],
+                    texto: tarefa,
+                    categoria: categoria
+                };
+                editandoIndex = -1;
+            } else {
+                let novaTarefa = {
+                    id: Date.now(),
+                    texto: tarefa,
+                    categoria: categoria,
+                    concluida: false,
+                    dataCriacao: new Date().toLocaleDateString('pt-BR'),
+                    dataConclusao: null
+                };
+                tarefas.push(novaTarefa);
+            }
+
+            localStorage.setItem("tarefas", JSON.stringify(tarefas));
+            
+            document.getElementById("tarefa").value = "";
+            
+            listar();
+        }
+
+        function toggleConcluida(id) {
+            let tarefas = JSON.parse(localStorage.getItem("tarefas")) || [];
+            let index = tarefas.findIndex(t => t.id === id);
+            
+            if (index !== -1) {
+                tarefas[index].concluida = !tarefas[index].concluida;
+                tarefas[index].dataConclusao = tarefas[index].concluida ? 
+                    new Date().toLocaleDateString('pt-BR') : null;
+                
+                localStorage.setItem("tarefas", JSON.stringify(tarefas));
+                listar();
+            }
+        }
+
+        function editar(id) {
+            let tarefas = JSON.parse(localStorage.getItem("tarefas")) || [];
+            let index = tarefas.findIndex(t => t.id === id);
+            
+            if (index !== -1) {
+                document.getElementById("tarefa").value = tarefas[index].texto;
+                document.getElementById("categoria").value = tarefas[index].categoria;
+                editandoIndex = index;
+            }
+        }
+
+        function remover(id) {
+            if (confirm("Tem certeza que deseja excluir esta tarefa?")) {
+                let tarefas = JSON.parse(localStorage.getItem("tarefas")) || [];
+                tarefas = tarefas.filter(t => t.id !== id);
+                localStorage.setItem("tarefas", JSON.stringify(tarefas));
+                listar();
+            }
+        }
+
+        function filtrar(filtro) {
+            filtroAtual = filtro;
+            
+            document.getElementById('filtroTodas').classList.remove('active');
+            document.getElementById('filtroAtivas').classList.remove('active');
+            document.getElementById('filtroConcluidas').classList.remove('active');
+            document.getElementById(`filtro${filtro.charAt(0).toUpperCase() + filtro.slice(1)}`).classList.add('active');
+            
+            listar();
+        }
+
+        function listar() {
+            let lista = document.getElementById("lista");
+            let todasTarefas = JSON.parse(localStorage.getItem("tarefas")) || [];
+
+            let tarefasFiltradas = todasTarefas.filter(t => {
+                if (filtroAtual === 'ativas') return !t.concluida;
+                if (filtroAtual === 'concluidas') return t.concluida;
+                return true;
+            });
+
+            tarefasFiltradas.sort((a, b) => {
+                if (a.concluida === b.concluida) {
+                    return b.id - a.id;
+                }
+                return a.concluida ? 1 : -1;
+            });
+
+            lista.innerHTML = "";
+
+            tarefasFiltradas.forEach(t => {
+                lista.innerHTML += `
+                <li class="${t.concluida ? 'tarefa-concluida' : ''}">
+                    <div class="tarefa-info">
+                        <input type="checkbox" 
+                               class="tarefa-checkbox" 
+                               ${t.concluida ? 'checked' : ''} 
+                               onchange="toggleConcluida(${t.id})">
+                        <span class="tarefa-texto">${t.texto}</span>
+                        <span class="categoria-badge">${t.categoria}</span>
+                        <span class="data-badge">📅 ${t.dataCriacao}</span>
+                        ${t.dataConclusao ? `<span class="data-badge">✅ ${t.dataConclusao}</span>` : ''}
+                    </div>
+                    <div class="acoes">
+                        <button class="editar-btn" onclick="editar(${t.id})">✏️</button>
+                        <button class="excluir-btn" onclick="remover(${t.id})">🗑️</button>
+                    </div>
+                </li>`;
+            });
+
+            atualizarEstatisticas(todasTarefas);
+        }
+
+        function atualizarEstatisticas(tarefas) {
+            let total = tarefas.length;
+            let concluidas = tarefas.filter(t => t.concluida).length;
+            let ativas = total - concluidas;
+            
+            let estatisticas = document.getElementById("estatisticas");
+            estatisticas.innerHTML = `
+                <div class="stat">
+                    <span>Total</span>
+                    <strong>${total}</strong>
+                </div>
+                <div class="stat">
+                    <span>Ativas</span>
+                    <strong>${ativas}</strong>
+                </div>
+                <div class="stat">
+                    <span>Concluídas</span>
+                    <strong>${concluidas}</strong>
+                </div>
+                <div class="stat">
+                    <span>Progresso</span>
+                    <strong>${total ? Math.round((concluidas/total)*100) : 0}%</strong>
+                </div>
+            `;
+        }
+
+        listar();
+    </script>
+</body>
+</html>
